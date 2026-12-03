@@ -19,6 +19,10 @@
 ; of another button while it is held comes with $20 set, and SELECT alone
 ; makes its own event, $20, when it is let go without one. A keypad digit
 ; newly pressed goes to pad_digit ('0'-'9'), for input.c to take.
+; A real Adam's lines take microseconds to follow a strobe (emulators switch
+; at once): read at once, the stick read dead. So, as OS-7 does, the stick
+; stays selected between reads, and the keypad is read about 21 us after its
+; strobe (EOS waits about 20).
 
         SECTION code_user
 
@@ -81,7 +85,7 @@ frame:
 pad:
         ld      a,(_pad_now)
         ld      (prev),a
-        out     ($C0),a         ; the stick and left fire
+        out     ($C0),a         ; the stick and left fire (selected since the last frame)
         in      a,($FC)
         cpl                     ; 1 north, 2 east, 4 south, 8 west, $40 left fire
         ld      c,a
@@ -103,7 +107,12 @@ p_f:    bit     6,c
         or      $80
 p_k:    ld      b,a
         out     ($80),a         ; the keypad and right fire
+        ex      (sp),hl         ; let the lines settle
+        ex      (sp),hl
+        ex      (sp),hl
+        ex      (sp),hl
         in      a,($FC)
+        out     ($C0),a         ; leave the stick selected
         bit     6,a             ; (active low)
         jr      nz,p_kp
         set     6,b
